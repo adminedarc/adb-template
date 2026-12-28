@@ -1,0 +1,4 @@
+# Holds a password if you use MongoDB Atlas. Never commit it.
+mongo-uri.txt
+.DS_Store
+Thumbs.db
