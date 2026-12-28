@@ -1,12 +1,15 @@
 // Runs inside mongosh. Started by "day check"; do not run it directly.
-// Works only in its own database (adb_check_day01, ...), so a student's
-// REVAUniversity database is never cleared.
+// Works only in its own database (adb_check_day01, ...). A "use" line in
+// answer.js really does switch the database, so such files are refused, and
+// _checkDb (never "db") is what gets cleared. Otherwise the student's own
+// database could be deleted.
 
 var _nn = process.env.DAY_NN;
 var _folder = "days/day-" + _nn + "/";
 var _failed = 0;
 
-db = db.getSiblingDB("adb_check_day" + _nn);
+var _checkDb = db.getSiblingDB("adb_check_day" + _nn);
+db = _checkDb;
 
 function _show(value) {
   var text = JSON.stringify(value);
@@ -36,14 +39,20 @@ function rowsOf(result) {
 }
 
 var _loaded = false;
-try {
+var _source = require("fs").readFileSync(_folder + "answer.js", "utf8");
+var _code = _source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*/g, "");
+if (/(^|[\n;{}])\s*use[ \t(]|getSiblingDB|\bdb\s*=[^=]/.test(_code)) {
+  _failed = 1;
+  print("Nothing was checked. Remove the 'use ...' line from answer.js.");
+  print("  The checker chooses the database for you.");
+} else try {
   load(_folder + "answer.js");
   _loaded = true;
 } catch (e) {
   _failed = 1;
   print("answer.js has an error, so nothing was checked:");
-  print("  " + e.message);
-  print("  Look for a missing bracket or comma. Do not write 'use ...' in this file.");
+  print("  " + e.message.replace(/\x1b\[[0-9;]*m/g, "").trim());
+  print("  Look for a missing bracket or comma.");
 }
 
 if (_loaded) {
@@ -53,7 +62,8 @@ if (_loaded) {
     var _q = QUESTIONS[_i];
     var _t = _newTester();
     try {
-      db.dropDatabase();
+      db = _checkDb;
+      _checkDb.dropDatabase();
       load(_folder + "data.js"); // fresh copy: inserting adds _id to the records
       globalThis["check_" + _q.name](_t);
     } catch (e) {
@@ -63,7 +73,7 @@ if (_loaded) {
     for (var _j = 0; _j < _t.problems.length; _j++) print("        " + _t.problems[_j]);
     if (_t.problems.length) _failed++;
   }
-  db.dropDatabase();
+  _checkDb.dropDatabase();
   print("");
   print((QUESTIONS.length - _failed) + " of " + QUESTIONS.length + " questions passed.");
 }

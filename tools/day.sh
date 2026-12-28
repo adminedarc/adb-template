@@ -44,7 +44,7 @@ run_checks() {
   find_mongosh
   uri="mongodb://127.0.0.1:27017/?serverSelectionTimeoutMS=5000"
   [ -s mongo-uri.txt ] && uri=$(head -n 1 mongo-uri.txt | tr -d '\r')
-  DAY_NN=$NN "$MONGOSH" "$uri" --quiet --norc --file tools/run-checks.js
+  DAY_NN=$NN "$MONGOSH" "$uri" --quiet --norc --file tools/run-checks.js </dev/null
   code=$?
   case $code in
     0)  return 0 ;;
