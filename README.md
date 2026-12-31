@@ -6,24 +6,26 @@ You use this one repository for the whole semester. Each folder in `days` is one
 
 First accept the invitation from GitHub (once). Then use one of these two ways.
 
-### With the practice drive
+### With Docker (use this if you can)
 
-It looks and works the same as the lab test, so use it if you can.
+It has the same tools as the lab test. You need Windows 10 or 11, a Mac or Linux, with 8 GB of memory and about 10 GB of free disk space. **Do steps 1 to 4 at home before the first tutorial.**
 
-1. Connect the USB drive, start the laptop from it, and choose **Wi-Fi** if you have no network cable.
-2. Type your student ID and press **Start**.
-3. The first time, a code appears. On your phone, open `github.com/login/device`, sign in to GitHub and type the code.
-4. VS Code opens with this repository, and new Days are already in it.
-5. When you stop, press **Finish**, then **Shut down**.
+1. Install [Git](https://git-scm.com/downloads), [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [VS Code](https://code.visualstudio.com/). In VS Code, install the extension **Dev Containers** from Microsoft.
+2. Start Docker Desktop and wait until it says that the engine is running.
+3. Open your repository page on GitHub, choose **Code**, copy the address, and run `git clone <address>` in a new terminal. A browser opens so that you can sign in to GitHub.
+4. Open the new folder in VS Code and choose **Reopen in Container**. The first time, it downloads the tools. Use a good connection.
+5. In the VS Code terminal, run `./day update` each week to get the new Days.
 
-Your files are saved on the drive every 15 seconds, and copied to GitHub every 5 minutes. **This is not a submission.** You submit a Day with the command below. After a restart, your files are there but the database is empty.
+After this, start Docker Desktop first, then open the folder in VS Code. Submitting needs the internet. On college Wi-Fi, log in to its web page first. After a restart, your files are there but the database is empty.
 
-### With your own Windows, Mac or Linux
+### Without Docker
 
 1. Install [Git](https://git-scm.com/downloads), [VS Code](https://code.visualstudio.com/), [MongoDB Community Server](https://www.mongodb.com/try/download/community) and [mongosh](https://www.mongodb.com/try/download/shell). On Windows, keep "Install MongoDB as a Service" ticked.
 2. Open your repository page on GitHub, choose **Code**, copy the address, and run `git clone <address>` in a new terminal. Do not use "Download ZIP", because you cannot submit from it.
 3. Open the new folder in VS Code.
 4. Run `./day update` each week to get the new Days.
+
+If VS Code asks to reopen the folder in a container, ignore it.
 
 ## 2. Work on a Day
 
@@ -52,8 +54,9 @@ In a lab test, `./day check` works the same. There is nothing to submit.
 | Message | What to do |
 |---|---|
 | mongosh is not installed | Install it, then reopen the terminal |
-| The checks could not run | Start MongoDB. On Windows: open **Services** and start **MongoDB Server**. On the practice drive, wait a few seconds and try again. |
+| The checks could not run | Start MongoDB. With Docker, run `start-database`. Without Docker, on Windows, open **Services** and start **MongoDB Server**. |
 | GitHub could not be reached | Check the internet, then try again |
-| GitHub has work that differs from this laptop | You have used two computers. On the practice drive, restart and sign in again. On your own system, ask your teacher. |
+| GitHub has work that differs from this laptop | You have used two computers. Ask your teacher. |
 | `./day` is not recognized | You are in the old Command Prompt. Use the terminal inside VS Code. |
-| MongoDB cannot be installed on your laptop | Use the practice drive, or create a free MongoDB Atlas database. Save its connection address, on one line, in a file named `mongo-uri.txt` in this folder. Git ignores that file. |
+| Docker says that virtualization is not enabled | It must be turned on in the laptop's BIOS. Ask your teacher for help, or work without Docker. |
+| MongoDB cannot be installed on your laptop | Use Docker, or create a free MongoDB Atlas database. Save its connection address, on one line, in a file named `mongo-uri.txt` in this folder. Git ignores that file. |

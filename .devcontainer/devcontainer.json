@@ -1,0 +1,20 @@
+// VS Code uses this file to open the repository in the course's practice container.
+// The settings match the lab test.
+{
+  "name": "Advanced Database",
+  "image": "ghcr.io/revalms/practice:1",
+  "remoteUser": "student",
+  "postStartCommand": "start-database",
+  "customizations": {
+    "vscode": {
+      "settings": {
+        "files.autoSave": "afterDelay",
+        "files.autoSaveDelay": 1000,
+        "chat.disableAIFeatures": true,
+        "editor.inlineSuggest.enabled": false,
+        "terminal.integrated.stickyScroll.enabled": false,
+        "terminal.integrated.defaultProfile.linux": "bash"
+      }
+    }
+  }
+}
