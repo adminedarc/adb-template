@@ -39,11 +39,9 @@ For Q2 and Q3, put `return` in front of your command so that the result can be c
 ## Step 3. Check and submit
 
 ```
-.\day check 1
-.\day submit 1
+./day check 1
+./day submit 1
 ```
-
-On Mac or Linux, type `./day` in place of `.\day`.
 
 ## Think about it
 

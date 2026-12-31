@@ -21,4 +21,4 @@ Inside a check:
 - Use `for` loops around database commands, not `forEach` or `map`.
 - Change the data and check a second time where a fixed answer such as `return 5` could pass.
 
-Before giving the template to students, put its public address in `tools/template-url.txt`. `.\day update` needs it.
+Before giving the template to students, put its public address in `tools/template-url.txt`. `./day update` needs it.

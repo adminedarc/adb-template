@@ -12,22 +12,22 @@ stop() { printf '\n%s\n' "$*" >&2; exit 1; }
 now()  { TZ=IST-5:30 date '+%Y-%m-%dT%H:%M:%S'; }
 
 usage() {
-  say "Commands (on Mac or Linux type ./day in place of .\\day):"
-  say "  .\\day check 1     run the checks for Day 1"
-  say "  .\\day submit 1    check Day 1, then submit it"
-  say "  .\\day status      show what you have submitted"
-  say "  .\\day update      get corrections from the course team"
+  say "Commands:"
+  say "  ./day check 1     run the checks for Day 1"
+  say "  ./day submit 1    check Day 1, then submit it"
+  say "  ./day status      show what you have submitted"
+  say "  ./day update      get corrections from the course team"
 }
 
 # Sets NN (01) and FOLDER (days/day-01).
 pick_day() {
   case "$1" in
-    ''|*[!0-9]*|????*) stop "Give the Day number, for example: .\\day $COMMAND 1" ;;
+    ''|*[!0-9]*|????*) stop "Give the Day number, for example: ./day $COMMAND 1" ;;
   esac
   n=$(printf '%s' "$1" | sed 's/^0*//')
   NN=$(printf '%02d' "${n:-0}")
   FOLDER="days/day-$NN"
-  [ -f "$FOLDER/check.js" ] || stop "There is no Day $NN here. Try: .\\day update"
+  [ -f "$FOLDER/check.js" ] || stop "There is no Day $NN here. Try: ./day update"
 }
 
 find_mongosh() {
@@ -188,6 +188,10 @@ cmd_update() {
 
 main() {
   COMMAND=$1
+  case "$DAY_TEST-$COMMAND" in  # set on the lab drive
+    1-submit|1-status|1-update)
+      stop "This is a test. There is nothing to submit. Your work is saved automatically." ;;
+  esac
   case "$COMMAND" in
     check)  pick_day "$2"; run_checks ;;
     submit) pick_day "$2"; cmd_submit ;;
