@@ -39,16 +39,15 @@ In a lab test, `./day check` works the same. There is nothing to submit.
 ## Rules
 
 - **Submit a Day only when you can write it without help.** Submitted programs can be set in your lab test.
-- **You can submit two Days on one date,** new and repeated together. Correcting a Day you have already submitted does not count.
+- **Submit the week's Days before your lab.** Without them you cannot start the test, unless your teacher allows it. You may correct and submit a Day again at any time.
 - **You may have to repeat a week.** You then get empty answer files for it, and your old answers are in the folder `old`. Submit the Days again in the same way.
-- Submissions are timed by GitHub, not by your laptop.
 - The list of accepted Days in Moodle is the official one.
 
 ### Without internet
 
 Everything works without internet, also submitting. The bar at the bottom shows **Saved here, waiting to be sent**, and your work is sent by itself when there is internet and REVA Practice is open. On college Wi-Fi, log in to its web page first.
 
-**The date that counts is the date when GitHub receives your work.** Do not wait for the last day. At most two new Days are sent on one date.
+**Your work must be sent before your lab.** Do not wait for the last evening. Before the lab, check that the bar says **All work sent**.
 
 ## Problems
 

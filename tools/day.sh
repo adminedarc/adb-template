@@ -2,7 +2,6 @@
 # The "day" command: check, submit, status, update.
 # Everything is inside functions so that an update can safely replace this file.
 
-DAILY_LIMIT=2
 BRANCH=main
 WEEKS=weeks.txt                        # written by the course team's release command
 SEEN=tools/template-version.txt        # the template version this repository has
@@ -56,32 +55,20 @@ run_checks() {
   esac
 }
 
-# Reads every submitted.txt and applies the two-Day rule in time order.
-# Prints: day <tab> attempt <tab> accepted|waiting <tab> date
-# The course server applies the same rule using GitHub's clock, and it decides.
+# Reads every submitted.txt. Prints: day <tab> attempt <tab> date first submitted
 ledger() {
   cat days/day-*/submitted.txt 2>/dev/null | tr -d '\r' | sort |
-  awk -v limit="$DAILY_LIMIT" '
-    NF == 2 || NF == 3 {
-      date = substr($1, 1, 10); d = $2 "\t" (NF == 3 ? $3 : 1)
-      if (d in accepted) next
-      if (used[date] < limit) { used[date]++; accepted[d] = date; delete waiting[d] }
-      else waiting[d] = date
+  awk 'NF == 2 || NF == 3 {
+      d = $2 "\t" (NF == 3 ? $3 : 1)
+      if (!(d in first)) first[d] = substr($1, 1, 10)
     }
-    END {
-      for (d in accepted) print d "\taccepted\t" accepted[d]
-      for (d in waiting)  print d "\twaiting\t" waiting[d]
-    }' | sort
+    END { for (d in first) print d "\t" first[d] }' | sort
 }
 
 # The attempt that this repository is on, for the Day in $FOLDER.
 attempt() {
   a=$(cat "$FOLDER/attempt.txt" 2>/dev/null | tr -cd '0-9')
   printf '%s' "${a:-1}"
-}
-
-used_today() {
-  ledger | awk -F '\t' -v t="$(now | cut -c1-10)" '$3 == "accepted" && $4 == t' | wc -l | tr -d ' '
 }
 
 need_repo() {
@@ -282,48 +269,16 @@ plan() {
 # ------------------------------------------------------------------ sending
 #
 # A submission is a commit. It stays on this computer until GitHub has it, so "submit" works without
-# internet. GitHub's clock counts, so at most two new Days are sent on one date. The rest wait.
+# internet. What counts is that GitHub has it before the lab.
 
 waiting() {
   git rev-parse -q --verify "refs/remotes/origin/$BRANCH" >/dev/null 2>&1 || return 1
   [ "$(git rev-list --count "origin/$BRANCH..HEAD" 2>/dev/null || echo 0)" -gt 0 ]
 }
 
-# The Days that commit $1 submits for the first time, as "day-01 2" (Day and attempt).
-new_days() {
-  git diff-tree --no-commit-id --name-only -r "$1" -- days | grep '/submitted\.txt$' | while IFS= read -r f; do
-    last=$(git show "$1:$f" 2>/dev/null | tr -d '\r' | awk 'NF > 1 { l = $2 " " (NF > 2 ? $3 : 1) } END { print l }')
-    git show "$1^:$f" 2>/dev/null | tr -d '\r' | awk -v l="$last" '
-      NF > 1 && $2 " " (NF > 2 ? $3 : 1) == l { found = 1 } END { exit !found }' || printf '%s\n' "$last"
-  done
-}
-
-# Sends what may be sent today. Returns 0 if nothing is left, 2 if some must wait for tomorrow, 1 on failure.
 send_waiting() {
   waiting || return 0
-  log="$(git rev-parse --absolute-git-dir)/day-sent"
-  today=$(now | cut -c1-10)
-  used=$(grep -c "^$today " "$log" 2>/dev/null)
-  used=${used:-0}
-  upto=
-  : > "$log.new"
-  for c in $(git rev-list --reverse "origin/$BRANCH..HEAD"); do
-    days=$(new_days "$c")
-    if [ -n "$days" ]; then
-      n=$(printf '%s\n' "$days" | wc -l)
-      [ $((used + n)) -gt "$DAILY_LIMIT" ] && break
-      used=$((used + n))
-      printf '%s\n' "$days" | sed "s/^/$today /" >> "$log.new"
-    fi
-    upto=$c
-  done
-  if [ -n "$upto" ]; then
-    net 60 push -q origin "$upto:refs/heads/$BRANCH" 2>/dev/null || { rm -f "$log.new"; return 1; }
-    cat "$log.new" >> "$log"
-  fi
-  rm -f "$log.new"
-  waiting && return 2
-  return 0
+  net 60 push -q origin "HEAD:refs/heads/$BRANCH" 2>/dev/null
 }
 
 # The whole update. On failure it returns 1 with the reason in WHY, and nothing is half done.
@@ -376,11 +331,7 @@ update_steps() {
       return 1; }
     take "origin/$BRANCH" theirs || { WHY=${WHY:-"The files could not be updated."}; return 1; }
   fi
-  send_waiting
-  case $? in
-    1) WHY=$offline; return 1 ;;
-    2) return 0 ;;  # new course files come after the waiting work has been sent
-  esac
+  send_waiting || { WHY=$offline; return 1; }
 
   # Course files that are missing or changed here are put back. The student edits only answer.js.
   { g diff --no-ext-diff --no-renames --name-only HEAD; g diff --cached --no-ext-diff --no-renames --name-only HEAD; } | sort -u |
@@ -420,11 +371,8 @@ cmd_sign_in() {
   QUIET=1
   before=$(git rev-list --count "origin/$BRANCH..HEAD" 2>/dev/null || echo 0)
   if run_update; then
-    if waiting; then say "Two Days were sent today. The rest will be sent tomorrow."
-    else
-      [ "$before" -gt 0 ] && say "Your waiting work has been sent."
-      say "Your course files are up to date."
-    fi
+    [ "$before" -gt 0 ] && say "Your waiting work has been sent."
+    say "Your course files are up to date."
   else say "No update now: $WHY You can continue with the files you have."; fi
   return 0
 }
@@ -462,10 +410,6 @@ cmd_submit() {
     stop "NOT SUBMITTED. Day $NN has just been updated. Read task.md again, run ./day check $NN, then submit."
   try=$(attempt)
 
-  if ! ledger | grep -q "^day-$NN$TAB$try${TAB}accepted" && [ "$(used_today)" -ge "$DAILY_LIMIT" ]; then
-    stop "NOT SUBMITTED. You have already submitted $DAILY_LIMIT Days today. Submit Day $NN tomorrow."
-  fi
-
   run_checks || stop "NOT SUBMITTED. Correct the questions marked FAIL, then submit again."
 
   say ""
@@ -486,13 +430,11 @@ cmd_submit() {
   if git add -- "$FOLDER/answer.js" "$record" &&
      git commit -q -m "Submit day $NN" -- "$FOLDER/answer.js" "$record"; then
     say ""
-    send_waiting
-    case $? in
-      0) say "SUBMITTED: Day $NN. Days used today: $(used_today) of $DAILY_LIMIT." ;;
-      2) say "SAVED: Day $NN. Two Days were already sent today, so it will be sent tomorrow." ;;
-      *) say "SAVED: Day $NN. There is no connection to GitHub now. It will be sent when there is."
-         say "The date that counts is the date when it is sent." ;;
-    esac
+    if send_waiting; then say "SUBMITTED: Day $NN."
+    else
+      say "SAVED: Day $NN. There is no connection to GitHub now. It will be sent when there is."
+      say "It must be sent before your lab."
+    fi
     return 0
   fi
 
@@ -507,12 +449,11 @@ cmd_status() {
   git show "refs/remotes/origin/staff:student.txt" 2>/dev/null | cat - "$WEEKS" 2>/dev/null | tr -d '\r' > "$TMPFILE"
   ledger | awk -F '\t' -v today="$(now)" -v info="$TMPFILE" '
     function date(t) { return substr(t, 9, 2) "-" substr(t, 6, 2) "-" substr(t, 1, 4) }
-    { state[$1, $2] = $3; if ($2 + 0 > best[$1]) best[$1] = $2 + 0
-      if ($3 == "accepted") line[++n] = "  " $1 ($2 > 1 ? " (repeat)" : "") "  submitted on " $4
-      else                  line[++n] = "  " $1 ($2 > 1 ? " (repeat)" : "") "  over the daily limit on " $4 ". Submit it again." }
+    { done[$1, $2] = 1; if ($2 + 0 > best[$1]) best[$1] = $2 + 0
+      line[++n] = "  " $1 ($2 > 1 ? " (repeat)" : "") "  submitted on " $3 }
     function left(w, a,   i, k, d, t) {
       k = split(days[w], d, " "); t = ""
-      for (i = 1; i <= k; i++) if (state[sprintf("day-%02d", d[i]), a] != "accepted" &&
+      for (i = 1; i <= k; i++) if (!((sprintf("day-%02d", d[i]), a) in done) &&
         !(a == 1 && best[sprintf("day-%02d", d[i])] > 1)) t = t " " d[i]
       return t }
     END {
@@ -536,9 +477,6 @@ cmd_status() {
   if waiting; then
     say "Waiting to be sent:$(git diff --name-only "origin/$BRANCH" HEAD -- days | sed -n 's#^days/\(day-[0-9]*\)/submitted\.txt$# \1#p' | tr -d '\n')"
   fi
-  left=$((DAILY_LIMIT - $(used_today)))
-  [ "$left" -lt 0 ] && left=0
-  say "You can submit $left more today."
   say "The list in Moodle is the official one."
 }
 
