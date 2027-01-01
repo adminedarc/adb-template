@@ -5,6 +5,7 @@
   "image": "ghcr.io/revalms/practice:1",
   "remoteUser": "student",
   "postStartCommand": "start-database",
+  "postAttachCommand": "sh ./tools/day.sh sign-in",
   "customizations": {
     "vscode": {
       "settings": {
