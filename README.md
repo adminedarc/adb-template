@@ -4,29 +4,18 @@ You use this one repository for the whole semester. Each folder in `days` is one
 
 ## 1. Start
 
-First accept the invitation from GitHub (once). Then use one of these two ways.
+You need a Windows 10 or 11 laptop with 3 GB of free disk space, and a GitHub account that your teacher knows.
 
-### With Docker (use this if you can)
+1. Copy the folder **REVA-Practice-Setup** from your teacher's USB drive to your laptop, and open **Setup** in it. It makes an icon on your desktop.
+2. Open **REVA Practice** on the desktop. The first time, sign in to GitHub when it asks. Only this step needs the internet.
 
-It has the same tools as the lab test. You need Windows 10 or 11, a Mac or Linux, with 8 GB of memory and about 10 GB of free disk space. **Do steps 1 to 4 at home before the first tutorial.**
+Every time after that, open **REVA Practice**. The editor and the database start together. The database is empty at each start, as in the lab test.
 
-1. Install [Git](https://git-scm.com/downloads), [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [VS Code](https://code.visualstudio.com/). In VS Code, install the extension **Dev Containers** from Microsoft.
-2. Start Docker Desktop and wait until it says that the engine is running.
-3. Open your repository page on GitHub, choose **Code**, copy the address, and run `git clone <address>` in a new terminal. A browser opens so that you can sign in to GitHub.
-4. Open the new folder in VS Code and choose **Reopen in Container**. The first time, it downloads the tools. Use a good connection.
-After this, start Docker Desktop first, then open the folder in VS Code. Submitting needs the internet. On college Wi-Fi, log in to its web page first. After a restart, your files are there but the database is empty.
-
-### Without Docker
-
-1. Install [Git](https://git-scm.com/downloads), [VS Code](https://code.visualstudio.com/), [MongoDB Community Server](https://www.mongodb.com/try/download/community) and [mongosh](https://www.mongodb.com/try/download/shell). On Windows, keep "Install MongoDB as a Service" ticked.
-2. Open your repository page on GitHub, choose **Code**, copy the address, and run `git clone <address>` in a new terminal. Do not use "Download ZIP", because you cannot submit from it.
-3. Open the new folder in VS Code.
-
-If VS Code asks to reopen the folder in a container, ignore it.
+On a Mac or Linux, see [Other laptops](#other-laptops).
 
 ### New Days and corrections
 
-They arrive by themselves each time you open the folder in Docker, and before your first command if you work without Docker. You see a short note about what is new. Without internet, continue with the files you have.
+They arrive by themselves when there is internet. You see a short note about what is new. Without internet, continue with the files you have.
 
 - Your answers are never lost. Edit only `answer.js`, because changes to the other course files are undone.
 - `answer.new.js` appears if the course team changed the empty answer file after you began. Compare it with yours.
@@ -36,7 +25,7 @@ They arrive by themselves each time you open the folder in Docker, and before yo
 
 1. Read `days/day-01/task.md`.
 2. Write your answers in `days/day-01/answer.js`. This is the only file you edit.
-3. In the VS Code terminal, run the commands below.
+3. Use the buttons **Check** and **Submit** at the bottom left. They type the commands below for you, and the lab test uses the same commands.
 
 | Command | What it does |
 |---|---|
@@ -55,14 +44,27 @@ In a lab test, `./day check` works the same. There is nothing to submit.
 - Submissions are timed by GitHub, not by your laptop.
 - The list of accepted Days in Moodle is the official one.
 
+### Without internet
+
+Everything works without internet, also submitting. The bar at the bottom shows **Saved here, waiting to be sent**, and your work is sent by itself when there is internet and REVA Practice is open. On college Wi-Fi, log in to its web page first.
+
+**The date that counts is the date when GitHub receives your work.** Do not wait for the last day. At most two new Days are sent on one date.
+
 ## Problems
 
 | Message | What to do |
 |---|---|
-| mongosh is not installed | Install it, then reopen the terminal |
-| The checks could not run | Start MongoDB. With Docker, run `start-database`. Without Docker, on Windows, open **Services** and start **MongoDB Server**. |
-| GitHub could not be reached | Check the internet, then try again |
+| The checks could not run | Close the editor and open **REVA Practice** again |
+| There is no connection to GitHub | Nothing. Your work is saved and is sent later. |
 | GitHub has work that differs from this laptop | You have used two computers. Ask your teacher. |
-| `./day` is not recognized | You are in the old Command Prompt. Use the terminal inside VS Code. |
-| Docker says that virtualization is not enabled | It must be turned on in the laptop's BIOS. Ask your teacher for help, or work without Docker. |
-| MongoDB cannot be installed on your laptop | Use Docker, or create a free MongoDB Atlas database. Save its connection address, on one line, in a file named `mongo-uri.txt` in this folder. Git ignores that file. |
+| practice.zip was not copied completely | Copy it from the USB drive again |
+
+## Other laptops
+
+On a Mac or Linux, or if you already use Docker:
+
+1. Install [Git](https://git-scm.com/downloads), [Docker Desktop](https://www.docker.com/products/docker-desktop/) and [VS Code](https://code.visualstudio.com/) with the extension **Dev Containers** from Microsoft.
+2. Accept the invitation from GitHub. Open your repository page, choose **Code**, copy the address, and run `git clone <address>` in a terminal.
+3. Start Docker Desktop, open the new folder in VS Code, and choose **Reopen in Container**.
+
+There are no buttons here. Use the commands in the terminal. You can also use a lab PC.

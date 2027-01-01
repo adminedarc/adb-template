@@ -118,7 +118,7 @@ limit() {
 # Git over the network. In a quiet update it must not ask questions or wait for long.
 net() {
   seconds=$1; shift
-  if [ -n "$QUIET" ]; then
+  if [ -n "$QUIET" ] || [ "$1" = ls-remote ]; then   # ls-remote only asks whether there is internet
     GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never \
       limit "$seconds" git -c http.lowSpeedLimit=100 -c http.lowSpeedTime=10 "$@" </dev/null 2>/dev/null
   else
@@ -279,6 +279,53 @@ plan() {
   printf '100644 %s\t%s\n' "$(git hash-object -w "$T/seen")" "$SEEN" >> "$T/index"
 }
 
+# ------------------------------------------------------------------ sending
+#
+# A submission is a commit. It stays on this computer until GitHub has it, so "submit" works without
+# internet. GitHub's clock counts, so at most two new Days are sent on one date. The rest wait.
+
+waiting() {
+  git rev-parse -q --verify "refs/remotes/origin/$BRANCH" >/dev/null 2>&1 || return 1
+  [ "$(git rev-list --count "origin/$BRANCH..HEAD" 2>/dev/null || echo 0)" -gt 0 ]
+}
+
+# The Days that commit $1 submits for the first time, as "day-01 2" (Day and attempt).
+new_days() {
+  git diff-tree --no-commit-id --name-only -r "$1" -- days | grep '/submitted\.txt$' | while IFS= read -r f; do
+    last=$(git show "$1:$f" 2>/dev/null | tr -d '\r' | awk 'NF > 1 { l = $2 " " (NF > 2 ? $3 : 1) } END { print l }')
+    git show "$1^:$f" 2>/dev/null | tr -d '\r' | awk -v l="$last" '
+      NF > 1 && $2 " " (NF > 2 ? $3 : 1) == l { found = 1 } END { exit !found }' || printf '%s\n' "$last"
+  done
+}
+
+# Sends what may be sent today. Returns 0 if nothing is left, 2 if some must wait for tomorrow, 1 on failure.
+send_waiting() {
+  waiting || return 0
+  log="$(git rev-parse --absolute-git-dir)/day-sent"
+  today=$(now | cut -c1-10)
+  used=$(grep -c "^$today " "$log" 2>/dev/null)
+  used=${used:-0}
+  upto=
+  : > "$log.new"
+  for c in $(git rev-list --reverse "origin/$BRANCH..HEAD"); do
+    days=$(new_days "$c")
+    if [ -n "$days" ]; then
+      n=$(printf '%s\n' "$days" | wc -l)
+      [ $((used + n)) -gt "$DAILY_LIMIT" ] && break
+      used=$((used + n))
+      printf '%s\n' "$days" | sed "s/^/$today /" >> "$log.new"
+    fi
+    upto=$c
+  done
+  if [ -n "$upto" ]; then
+    net 60 push -q origin "$upto:refs/heads/$BRANCH" 2>/dev/null || { rm -f "$log.new"; return 1; }
+    cat "$log.new" >> "$log"
+  fi
+  rm -f "$log.new"
+  waiting && return 2
+  return 0
+}
+
 # The whole update. On failure it returns 1 with the reason in WHY, and nothing is half done.
 run_update() {
   WHY=
@@ -300,9 +347,10 @@ run_update() {
   return $result
 }
 
+offline="GitHub could not be reached. Check your internet and sign-in."
+
 update_steps() {
   url=$(tr -d '\r\n' < tools/template-url.txt 2>/dev/null)
-  offline="GitHub could not be reached. Check your internet and sign-in."
   [ -n "$url" ] || { WHY="tools/template-url.txt is missing."; return 1; }
   tip=$(net 10 ls-remote "$url" "refs/heads/$BRANCH" | cut -f1)
   [ -n "$tip" ] || { WHY=$offline; return 1; }
@@ -328,6 +376,11 @@ update_steps() {
       return 1; }
     take "origin/$BRANCH" theirs || { WHY=${WHY:-"The files could not be updated."}; return 1; }
   fi
+  send_waiting
+  case $? in
+    1) WHY=$offline; return 1 ;;
+    2) return 0 ;;  # new course files come after the waiting work has been sent
+  esac
 
   # Course files that are missing or changed here are put back. The student edits only answer.js.
   { g diff --no-ext-diff --no-renames --name-only HEAD; g diff --cached --no-ext-diff --no-renames --name-only HEAD; } | sort -u |
@@ -365,7 +418,13 @@ update_steps() {
 # Runs when VS Code opens the folder. It never stops the student from working.
 cmd_sign_in() {
   QUIET=1
-  if run_update; then say "Your course files are up to date."
+  before=$(git rev-list --count "origin/$BRANCH..HEAD" 2>/dev/null || echo 0)
+  if run_update; then
+    if waiting; then say "Two Days were sent today. The rest will be sent tomorrow."
+    else
+      [ "$before" -gt 0 ] && say "Your waiting work has been sent."
+      say "Your course files are up to date."
+    fi
   else say "No update now: $WHY You can continue with the files you have."; fi
   return 0
 }
@@ -374,7 +433,7 @@ cmd_sign_in() {
 update_if_old() {
   dir=$(git rev-parse --absolute-git-dir 2>/dev/null) || return 0
   git remote get-url origin >/dev/null 2>&1 || return 0
-  [ -n "$(find "$dir/day-updated" -mmin -60 2>/dev/null)" ] && return 0
+  waiting || { [ -n "$(find "$dir/day-updated" -mmin -60 2>/dev/null)" ] && return 0; }
   [ -n "$(find "$dir/day-tried" -mmin -10 2>/dev/null)" ] && return 0
   cmd_sign_in
 }
@@ -398,7 +457,7 @@ cmd_submit() {
   need_identity
   was=$(day_files)
   QUIET=
-  run_update || stop "NOT SUBMITTED. $WHY"
+  run_update || [ "$WHY" = "$offline" ] || stop "NOT SUBMITTED. $WHY"
   [ "$(day_files)" = "$was" ] ||
     stop "NOT SUBMITTED. Day $NN has just been updated. Read task.md again, run ./day check $NN, then submit."
   try=$(attempt)
@@ -425,10 +484,15 @@ cmd_submit() {
 
   printf '%s day-%s %s\n' "$(now)" "$NN" "$try" >> "$record"
   if git add -- "$FOLDER/answer.js" "$record" &&
-     git commit -q -m "Submit day $NN" -- "$FOLDER/answer.js" "$record" &&
-     git push -q origin "HEAD:$BRANCH"; then
+     git commit -q -m "Submit day $NN" -- "$FOLDER/answer.js" "$record"; then
     say ""
-    say "SUBMITTED: Day $NN. Days used today: $(used_today) of $DAILY_LIMIT."
+    send_waiting
+    case $? in
+      0) say "SUBMITTED: Day $NN. Days used today: $(used_today) of $DAILY_LIMIT." ;;
+      2) say "SAVED: Day $NN. Two Days were already sent today, so it will be sent tomorrow." ;;
+      *) say "SAVED: Day $NN. There is no connection to GitHub now. It will be sent when there is."
+         say "The date that counts is the date when it is sent." ;;
+    esac
     return 0
   fi
 
@@ -436,7 +500,7 @@ cmd_submit() {
   git reset -q --soft "$before"
   git reset -q -- "$FOLDER/answer.js" "$record"
   if [ -n "$old" ]; then printf '%s\n' "$old" > "$record"; else rm -f "$record"; fi
-  stop "NOT SUBMITTED. GitHub did not accept the push. Your answers are safe. Check your internet and sign-in, then try again."
+  stop "NOT SUBMITTED. It could not be saved in Git. Your answers are safe. Ask your teacher for help."
 }
 
 cmd_status() {
@@ -469,6 +533,9 @@ cmd_status() {
       for (i = 1; i <= n; i++) print line[i]
     }'
   rm -f "$TMPFILE"
+  if waiting; then
+    say "Waiting to be sent:$(git diff --name-only "origin/$BRANCH" HEAD -- days | sed -n 's#^days/\(day-[0-9]*\)/submitted\.txt$# \1#p' | tr -d '\n')"
+  fi
   left=$((DAILY_LIMIT - $(used_today)))
   [ "$left" -lt 0 ] && left=0
   say "You can submit $left more today."
